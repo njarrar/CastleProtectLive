@@ -685,8 +685,19 @@ html.left-hand .hud.tall .crewrow { flex-direction: row-reverse; }
 .hud.flight .finetune { opacity: 0; pointer-events: none; }
 .hud.wide .finetune { position: absolute; right: calc(var(--sar) + 112px); bottom: calc(var(--sab) + 92px); z-index: 4; }
 @media (max-height: 500px) {
-  .hud.wide .finetune { top: calc(var(--sat) + 58px); bottom: auto; right: calc(var(--sar) + 64px); }
-  .hud.wide.yard .finetune { top: calc(var(--sat) + 116px); }
+  /* Short sideways phone: a 2 by 3 grid in the top right corner, above Fire, so the middle of
+     the sky stays open for the arc. Angle keys and Last aim on the left, Power and Slow on the right. */
+  .hud.wide .finetune { top: calc(var(--sat) + 56px); bottom: auto; right: calc(var(--sar) + 8px); height: min(162px, calc(100% - var(--sat) - var(--sab) - 144px)); grid-template-columns: repeat(2, auto); grid-template-rows: repeat(3, minmax(0, 1fr)); grid-auto-flow: column; gap: 3px; padding: 3px; }
+  .hud.wide .finetune .btn { min-height: 0; min-width: 56px; padding: 0 4px; font-size: 12px; white-space: nowrap; }
+  .hud.wide .finetune .k-ang-up { order: 1; }
+  .hud.wide .finetune .k-ang-down { order: 2; }
+  .hud.wide .finetune .k-recall { order: 3; }
+  .hud.wide .finetune .k-pow-up { order: 4; }
+  .hud.wide .finetune .k-pow-down { order: 5; }
+  .hud.wide .finetune .k-slow { order: 6; }
+  .hud.wide.yard .yardbar { right: calc(var(--sar) + 140px); }
+  html.left-hand .hud.wide .finetune { right: auto; left: calc(var(--sal) + 8px); }
+  html.left-hand .hud.wide.yard .yardbar { left: calc(var(--sal) + 140px); }
 }
 .hud.tall .finetune { position: absolute; bottom: min(62px, max(4px, calc(100% - 166px))); right: calc(var(--sar) + 8px); grid-template-columns: repeat(2, auto); grid-template-rows: repeat(3, auto); grid-auto-flow: column; z-index: 3; }
 .hud.tall[data-you="1"] .finetune { right: auto; left: calc(var(--sal) + 8px); bottom: min(62px, max(4px, calc(100% - 166px))); }

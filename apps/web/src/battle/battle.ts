@@ -315,6 +315,17 @@ export function battleScreen(app: App, route: Route): Screen {
   }
   const rectOf = (el: HTMLElement): Rect => (el === lensTop ? rc.top : el === lensBottom ? rc.bottom : el === strip ? rc.strip : el === fire ? rc.fire : readRect(el));
   function clearRect(): Rect { return rc.clear; }
+  /** On a short sideways phone the Fine Tune keys sit in a column at the top corner above Fire,
+   *  so the camera frames the field beside that column and no fort ever ends up under the keys.
+   *  The column is kept free even while the keys are folded away, so the view never jumps. */
+  const PAD_COL = 148; // the keys (128 px), their 8 px edge margin and a 12 px gap
+  function camRect(): Rect {
+    const c = rc.clear;
+    if (layout !== 'wide' || H >= 500 || c.w < 2 * PAD_COL + 100) return c;
+    const right = app.settings.leftHand ? c.x + c.w : Math.min(c.x + c.w, W - PAD_COL);
+    const left = app.settings.leftHand ? Math.max(c.x, PAD_COL) : c.x;
+    return { x: left, y: c.y, w: right - left, h: c.h };
+  }
 
   // ---------- cameras ----------
   const camWide: Cam = { cx: 800, cy: 300, s: 0.4 };
@@ -379,7 +390,8 @@ export function battleScreen(app: App, route: Route): Screen {
   // 0.6 s, widens to show the collapse settle, then eases to the next side's frame.
   const FLOOR = 0.5;
   /** On a phone the plan frame may go down to 6 px blocks to hold both forts (QA playtest 2, N3). */
-  const planFloor = () => (Math.min(W, H) < 520 ? 0.375 : FLOOR);
+  /** With the Fine Tune column kept free on a short sideways phone it goes down to 5 px blocks. */
+  const planFloor = () => (camRect() !== rc.clear ? 0.32 : Math.min(W, H) < 520 ? 0.375 : FLOOR);
   /** One-tap peek at both forts (the Rival fort marker), at any zoom. */
   let peek = false;
   const ZMAX = 1.25;
@@ -414,8 +426,10 @@ export function battleScreen(app: App, route: Route): Screen {
     groundY(cr, Math.min(fa.y, fo.y), out);
     return out;
   }
-  /** Spare height goes to the sky, not the soil: the ground under the forts sits near the bottom. */
-  function groundY(cr: Rect, base: number, out: Cam): void { out.cy = base + cr.h / 2 / out.s - 40 / out.s; }
+  /** Spare height goes to the sky, not the soil: the ground under the forts sits near the bottom.
+   *  On a short sideways phone it sits lower still, so the Fine Tune keys float over open sky. */
+  const groundLift = () => (layout === 'wide' && H < 500 ? 4 : 40);
+  function groundY(cr: Rect, base: number, out: Cam): void { out.cy = base + cr.h / 2 / out.s - groundLift() / out.s; }
   /** The hit fort with room for its collapse. */
   function settleFrame(cr: Rect, x: number, out: Cam): Cam {
     const f = snap.forts;
@@ -505,7 +519,7 @@ export function battleScreen(app: App, route: Route): Screen {
     const following = !!sh || now < holdUntil;
     const full: Rect = { x: 0, y: 0, w: W, h: H };
     if (layout === 'wide') {
-      const cr = clearRect();
+      const cr = camRect();
       const t = wideTarget(cr, now, rm);
       if (!t) return;
       ease(camWide, toFull(full, cr, t), dt, rm || wideCut, wideRate);
