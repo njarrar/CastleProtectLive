@@ -22,7 +22,8 @@ async function openLevel(page: Page, id: string, settings: Record<string, unknow
     await a.setSettings({ seenFirstRun: true, ...(settings as object) });
     a.go({ to: 'battle', setup: a.campaignSetup(id) });
   }, [id, settings] as const);
-  await expect.poll(async () => { const s = await snap(page); return s.phase === 'plan' && s.hud.active === 0; }, { timeout: 30_000 }).toBe(true);
+  // The battle hook appears once the battle screen mounts: until then, keep polling.
+  await expect.poll(async () => { const s = await snap(page).catch(() => null); return !!s && s.phase === 'plan' && s.hud.active === 0; }, { timeout: 30_000 }).toBe(true);
 }
 
 test('N3: 844x390 frames both forts while you plan on every campaign level', async ({ page }) => {
@@ -138,3 +139,37 @@ test('n2: the Workshop grid shows only rows that can be built, and its status is
   await page.locator('.grid .cell[data-r="8"][data-c="3"]').click();
   await expect(page.locator('.workshop .status')).not.toContainText(/outside|grid \d/);
 });
+
+// Short sideways phones: the Fine Tune keys sit in a column above Fire and the field frames
+// beside it, so the keys never cover a fort, the crew, the shot tray or Fire on any level.
+const SHORT = { width: 744, height: 290 };
+const hit = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+const box = async (page: Page, sel: string): Promise<Box> => {
+  const b = (await page.locator(sel).first().boundingBox())!;
+  return [b.x, b.y, b.x + b.width, b.y + b.height];
+};
+for (const vp of [SHORT, LANDSCAPE]) {
+  for (const leftHand of [false, true]) {
+    test(`Fine Tune column: ${vp.width}x${vp.height}${leftHand ? ' left hand' : ''} keeps clear of both forts on every campaign level`, async ({ page }) => {
+      test.setTimeout(240_000);
+      await page.setViewportSize(vp);
+      for (const id of ['1-1', '1-2', '1-3', '1-4', '1-5', '1-6', '1-7', '1-8', '1-9', '1-10']) {
+        await openLevel(page, id, { leftHand });
+        await page.locator('.readout').click();
+        await expect(page.locator('.finetune')).toBeVisible();
+        await page.waitForTimeout(1200);
+        const pad = await box(page, '.finetune');
+        expect(pad[0], `${id} pad left`).toBeGreaterThanOrEqual(0);
+        expect(pad[2], `${id} pad right`).toBeLessThanOrEqual(vp.width);
+        expect(pad[3], `${id} pad bottom`).toBeLessThanOrEqual(vp.height);
+        const [mine, rival] = await castle<Box[]>(page, 'return c.fortBoxes();');
+        expect(hit(pad, mine), `${id} pad on your fort`).toBe(false);
+        // A Rival fort too far off to frame with yours is cut: marked at the side edge (a tap on the
+        // mark shows both), or up a hill past the top bar (1-6). Only a fort in full view is checked.
+        const cut = (await page.getByTestId('fort-mark').isVisible()) || rival[1] < (await box(page, '.topstrip'))[3];
+        if (!cut) expect(hit(pad, rival), `${id} pad on the Rival fort`).toBe(false);
+        for (const sel of ['.tray', '[data-testid=fire]', '.readout', '.hobs']) expect(hit(pad, await box(page, sel)), `${id} pad on ${sel}`).toBe(false);
+      }
+    });
+  }
+}
