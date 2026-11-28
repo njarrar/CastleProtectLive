@@ -22,7 +22,8 @@ async function openLevel(page: Page, id: string, settings: Record<string, unknow
     await a.setSettings({ seenFirstRun: true, ...(settings as object) });
     a.go({ to: 'battle', setup: a.campaignSetup(id) });
   }, [id, settings] as const);
-  await expect.poll(async () => { const s = await snap(page); return s.phase === 'plan' && s.hud.active === 0; }, { timeout: 30_000 }).toBe(true);
+  // The battle hook appears once the battle screen mounts: until then, keep polling.
+  await expect.poll(async () => { const s = await snap(page).catch(() => null); return !!s && s.phase === 'plan' && s.hud.active === 0; }, { timeout: 30_000 }).toBe(true);
 }
 
 test('N3: 844x390 frames both forts while you plan on every campaign level', async ({ page }) => {
