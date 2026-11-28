@@ -30,7 +30,14 @@ async function hobPoint(page: Page): Promise<[number, number]> {
  */
 async function pull(page: Page, deg: number, dist: number, hold = false): Promise<void> {
   const vp = page.viewportSize()!;
-  const [x0, y0] = await hobPoint(page);
+  // Press where the Hob rests: after a shot the camera may still be easing back to the plan frame.
+  let [x0, y0] = await hobPoint(page);
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(150);
+    const [x1, y1] = await hobPoint(page);
+    if (Math.abs(x1 - x0) < 0.5 && Math.abs(y1 - y0) < 0.5) break;
+    [x0, y0] = [x1, y1];
+  }
   const side = (await snap(page)).hud.active;
   const dirX = side === 0 ? -1 : 1;
   const a = (deg * Math.PI) / 180;
